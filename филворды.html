@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Филворды</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1e1e2f, #2d2b55);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 { margin-bottom: 10px; font-size: 2em; text-shadow: 0 0 10px #8a7dff; }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
+  select, button {
+    padding: 10px 16px; border-radius: 10px; border: none; font-size: 15px;
+    cursor: pointer; background: #3b3a6b; color: #fff; transition: 0.2s;
+  }
+  select:hover, button:hover { background: #5452a3; }
+  button.primary { background: #8a7dff; font-weight: bold; }
+  button.primary:hover { background: #a99fff; }
+  .stats { display: flex; gap: 20px; margin-bottom: 12px; font-size: 15px; }
+  .stats span { color: #ffd166; font-weight: bold; }
+  #board {
+    display: grid; gap: 6px; background: #23223c; padding: 14px;
+    border-radius: 16px; box-shadow: 0 0 25px rgba(138,125,255,0.3);
+    user-select: none;
+  }
+  .cell {
+    width: 46px; height: 46px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: bold; background: #3b3a6b; border-radius: 10px;
+    cursor: pointer; transition: 0.15s; color: #e6e6ff;
+  }
+  .cell:hover { background: #5452a3; }
+  .cell.selected { background: #8a7dff; color: #fff; transform: scale(1.08); }
+  .cell.found { background: #2ecc71; color: #fff; cursor: default; }
+  .cell.found.selected { background: #2ecc71; }
+  #words {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px;
+    max-width: 600px; justify-content: center;
+  }
+  .word { padding: 6px 14px; background: #3b3a6b; border-radius: 20px; font-size: 14px; letter-spacing: 1px; }
+  .word.found { background: #2ecc71; text-decoration: line-through; opacity: 0.85; }
+  #message { margin-top: 16px; font-size: 18px; font-weight: bold; color: #ffd166; min-height: 24px; text-align: center; }
+  @media (max-width: 500px) { .cell { width: 36px; height: 36px; font-size: 17px; } }
+
+  .goBACKmenu{
+    padding: 10px 40px;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    border-radius: 20px;
+    background-color: black;
+    color: white;
+}
+</style>
+</head>
+<body>
+
+
+    <a href="index.html" class="goBACKmenu">назад!</a>
+<h1>🔤 Филворды</h1>
+
+<div class="controls">
+  <select id="category">
+    <option value="hp">⚡ Гарри Поттер (персонажи)</option>
+    <option value="animals">🐾 Животные</option>
+    <option value="food">🍕 Еда</option>
+  </select>
+  <select id="difficulty">
+    <option value="easy">Легко</option>
+    <option value="medium" selected>Средне</option>
+    <option value="hard">Сложно</option>
+  </select>
+  <button class="primary" id="newGame">Новая игра</button>
+</div>
+
+<div class="stats">
+  <div>Найдено: <span id="foundCount">0</span>/<span id="totalCount">0</span></div>
+  <div>Ошибок: <span id="errors">0</span></div>
+</div>
+
+<div id="board"></div>
+<div id="words"></div>
+<div id="message"></div>
+
+<script>
+const DATA = {
+  hp: ["ГАРРИ","ГЕРМИОНА","РОН","ХАГРИД","ДРАКО","СНЕГГ","ДОББИ","СИРИУС","ЛЮЦИУС","БЕЛЛАТРИСА","ВОЛДЕМОРТ","ДУМБЛДОР","СЕВЕРУС","КВИРРЕЛЛ","МАКГОНАГГЛ","ЛУНА","НЕВИЛЛ","ФРЕД","ДЖОРДЖ","ПИВЗ"],
+  animals: ["КОТ","СОБАКА","ТИГР","СЛОН","ЖИРАФ","ЗЕБРА","ЛЕВ","МЕДВЕДЬ","ВОЛК","ЛИСА","ЗАЯЦ","КРОЛИК","ОБЕЗЬЯНА","ДЕЛЬФИН","ПАНДА","КЕНГУРУ","ВЕРБЛЮД","ЧЕРЕПАХА","БЕГЕМОТ","ЖАБА"],
+  food: ["ПИЦЦА","СУШИ","БУРГЕР","ПАСТА","САЛАТ","СУП","ХЛЕБ","СЫР","ЯБЛОКО","БАНАН","ШОКОЛАД","МОРОЖЕНОЕ","ПЕЛЬМЕНИ","БОРЩ","КОТЛЕТА","ОГУРЕЦ","ПОМИДОР","БЛИН","КОЛБАСА","ТОРТ"]
+};
+
+const DIFF = {
+  easy:   { size: 9,  count: 5,  dirs: [[0,1],[1,0]] },
+  medium: { size: 11, count: 7,  dirs: [[0,1],[1,0],[1,1],[0,-1],[-1,0]] },
+  hard:   { size: 13, count: 9,  dirs: [[0,1],[1,0],[1,1],[0,-1],[-1,0],[-1,-1],[1,-1],[-1,1]] }
+};
+
+let grid = [], size = 0;
+let placements = [];
+let selected = [];
+let foundCount = 0, errors = 0;
+
+const boardEl = document.getElementById('board');
+const wordsEl = document.getElementById('words');
+const msgEl = document.getElementById('message');
+const foundCountEl = document.getElementById('foundCount');
+const totalCountEl = document.getElementById('totalCount');
+const errorsEl = document.getElementById('errors');
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function initGrid() {
+  grid = Array.from({length: size}, () => Array(size).fill(''));
+}
+
+function canPlace(word, r, c, dr, dc) {
+  for (let i=0;i<word.length;i++){
+    const nr = r + dr*i, nc = c + dc*i;
+    if (nr<0||nr>=size||nc<0||nc>=size) return false;
+    const ch = grid[nr][nc];
+    if (ch !== '' && ch !== word[i]) return false;
+  }
+  return true;
+}
+
+// Пытаемся разместить слово; возвращаем массив клеток или null
+function placeWord(word, dirs) {
+  for (let attempt=0; attempt<1500; attempt++){
+    const d = dirs[Math.floor(Math.random()*dirs.length)];
+    const dr = d[0], dc = d[1];
+    const r = Math.floor(Math.random()*size);
+    const c = Math.floor(Math.random()*size);
+    if (canPlace(word, r, c, dr, dc)) {
+      const cells = [];
+      for (let i=0;i<word.length;i++){
+        const nr = r+dr*i, nc = c+dc*i;
+        grid[nr][nc] = word[i];
+        cells.push({r:nr, c:nc});
+      }
+      return cells;
+    }
+  }
+  return null;
+}
+
+function fillEmpty() {
+  const letters = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ';
+  for (let r=0;r<size;r++)
+    for (let c=0;c<size;c++)
+      if (grid[r][c] === '')
+        grid[r][c] = letters[Math.floor(Math.random()*letters.length)];
+}
+
+function renderBoard() {
+  boardEl.innerHTML = '';
+  boardEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+  for (let r=0;r<size;r++){
+    for (let c=0;c<size;c++){
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.textContent = grid[r][c];
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.addEventListener('click', () => handleClick(r, c));
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function renderWords() {
+  wordsEl.innerHTML = '';
+  placements.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'word' + (p.found ? ' found' : '');
+    d.textContent = p.word;
+    wordsEl.appendChild(d);
+  });
+}
+
+function getCellEl(r,c) { return boardEl.children[r*size + c]; }
+
+function handleClick(r, c) {
+  const p = placements.find(p => p.found && p.cells.some(x=>x.r===r && x.c===c));
+  if (p) return;
+
+  const idx = selected.findIndex(s => s.r===r && s.c===c);
+  if (idx >= 0) {
+    selected.slice(idx).forEach(s => getCellEl(s.r,s.c).classList.remove('selected'));
+    selected = selected.slice(0, idx);
+    return;
+  }
+
+  selected.push({r,c});
+  getCellEl(r,c).classList.add('selected');
+  checkSelection();
+}
+
+function isAdjacent(a, b) {
+  return Math.abs(a.r-b.r) <= 1 && Math.abs(a.c-b.c) <= 1 && !(a.r===b.r && a.c===b.c);
+}
+
+function checkSelection() {
+  for (let i=1;i<selected.length;i++){
+    if (!isAdjacent(selected[i-1], selected[i])) { clearSelection(); return; }
+  }
+  const str = selected.map(s => grid[s.r][s.c]).join('');
+  const rev = str.split('').reverse().join('');
+
+  let matched = placements.find(p => !p.found && (p.word === str || p.word === rev));
+  if (matched) {
+    matched.found = true;
+    foundCount++;
+    selected.forEach(s => {
+      const el = getCellEl(s.r, s.c);
+      el.classList.remove('selected');
+      el.classList.add('found');
+    });
+    selected = [];
+    foundCountEl.textContent = foundCount;
+    renderWords();
+    msgEl.textContent = '✅ Найдено слово: ' + matched.word;
+    if (foundCount === placements.length) {
+      msgEl.textContent = '🎉 Поздравляем! Все слова найдены! Ошибок: ' + errors;
+    }
+    return;
+  }
+
+  // Если слово уже целиком короче — считаем ошибкой (цепочка не префикс ни одного ненайденного слова)
+  const possible = placements.some(p => {
+    if (p.found) return false;
+    const w = p.word;
+    const n = str.length;
+    if (n > w.length) return false;
+    return (w.startsWith(str) && selected.length === n) ||
+           (w.startsWith(rev) && selected.length === n) ||
+           (w.endsWith(str) && selected.length === n) ||
+           (w.endsWith(rev) && selected.length === n);
+  });
+
+  if (!possible && selected.length >= 2) {
+    errors++;
+    errorsEl.textContent = errors;
+    msgEl.textContent = 'Такого слова нет 😕';
+    clearSelection();
+  }
+}
+
+function clearSelection() {
+  selected.forEach(s => getCellEl(s.r,s.c).classList.remove('selected'));
+  selected = [];
+}
+
+function startGame() {
+  const cat = document.getElementById('category').value;
+  const diffKey = document.getElementById('difficulty').value;
+  const diff = DIFF[diffKey];
+  size = diff.size;
+  msgEl.textContent = '';
+  foundCount = 0; errors = 0; selected = [];
+  errorsEl.textContent = '0';
+  foundCountEl.textContent = '0';
+
+  initGrid();
+
+  // Подбираем слова, которые точно влезают в поле (длина <= size)
+  let pool = shuffle(DATA[cat].slice()).filter(w => w.length <= size);
+  const dirs = shuffle(diff.dirs.slice());
+
+  placements = [];
+  for (const w of pool) {
+    if (placements.length >= diff.count) break;
+    const cells = placeWord(w, dirs);
+    if (cells) placements.push({ word: w, cells, found: false });
+  }
+
+  // Если слов не хватило (маловероятно) — добираем
+  if (placements.length < diff.count) {
+    for (const w of shuffle(DATA[cat].slice())) {
+      if (placements.length >= diff.count) break;
+      if (w.length > size) continue;
+      if (placements.some(p => p.word === w)) continue;
+      const cells = placeWord(w, dirs);
+      if (cells) placements.push({ word: w, cells, found: false });
+    }
+  }
+
+  fillEmpty();
+  totalCountEl.textContent = placements.length;
+  renderBoard();
+  renderWords();
+}
+
+document.getElementById('newGame').addEventListener('click', startGame);
+document.getElementById('category').addEventListener('change', startGame);
+document.getElementById('difficulty').addEventListener('change', startGame);
+
+startGame();
+</script>
+</body>
+</html>

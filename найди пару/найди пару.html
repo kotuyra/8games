@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory — Найди пары</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: #0a0a1a;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  /* ---------- Сцена ---------- */
+  section {
+    position: relative;
+    width: 100%;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 130px 16px 40px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    overflow: hidden;
+  }
+
+  /* Светящиеся сферы на фоне */
+  section::before,
+  section::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    opacity: .35;
+    pointer-events: none;
+  }
+  section::before {
+    width: 400px; height: 400px;
+    background: #ff6b9d;
+    top: -100px; left: -100px;
+    animation: float 8s ease-in-out infinite;
+  }
+  section::after {
+    width: 500px; height: 500px;
+    background: #6b8dff;
+    bottom: -150px; right: -150px;
+    animation: float 10s ease-in-out infinite reverse;
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0); }
+    50%      { transform: translate(50px, 50px); }
+  }
+
+  /* ---------- Сетка карточек ---------- */
+  .conteiner {
+    width: min(900px, 95vw);
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 4), 1fr);
+    gap: 16px;
+    justify-items: center;
+    perspective: 1200px;
+    z-index: 1;
+  }
+
+  .card {
+    position: relative;
+    width: 100%;
+    max-width: 160px;
+    aspect-ratio: 4 / 5;
+    border-radius: 16px;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform .5s cubic-bezier(.4, 2, .6, 1), box-shadow .3s ease;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .4), inset 0 0 0 1px rgba(255, 255, 255, .08);
+    will-change: transform;
+  }
+
+  .card .front,
+  .card .back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 16px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  /* Лицевая сторона (картинка) — изначально повёрнута */
+  .card .front {
+    object-fit: cover;
+    padding: 10px;
+    background: linear-gradient(145deg, #3a3a7a, #2a2a5a);
+    transform: rotateY(180deg);
+  }
+
+  /* Обратная сторона */
+  .card .back {
+    display: grid;
+    place-items: center;
+    background:
+      url('back.svg') center / contain no-repeat,
+      linear-gradient(145deg, #3a3a7a, #2a2a5a);
+  }
+  .card .back::after {
+    content: '?';
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: rgba(255, 255, 255, .25);
+    text-shadow: 0 0 20px rgba(107, 202, 255, .6);
+  }
+
+  /* Переворот */
+  .card.flip { transform: rotateY(180deg); }
+
+  /* Наведение только на закрытые карточки */
+  .card:hover:not(.flip):not(.matched) {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(107, 202, 255, .35),
+                inset 0 0 0 1px rgba(255, 255, 255, .15);
+  }
+
+  /* ===== Совпавшая пара — ОСТАЁТСЯ ПЕРЕВЁРНУТОЙ ===== */
+  .card.matched {
+    transform: rotateY(180deg);
+    pointer-events: none;
+    box-shadow: 0 0 30px rgba(107, 255, 157, .6),
+                0 0 60px rgba(107, 255, 157, .3);
+    animation: matchedPulse .6s ease;
+  }
+  @keyframes matchedPulse {
+    0%, 100% { transform: rotateY(180deg) scale(1); }
+    50%      { transform: rotateY(180deg) scale(1.08); }
+  }
+
+  /* Тряска при ошибке */
+  .card.shake { animation: shake .4s ease; }
+  @keyframes shake {
+    0%, 100% { transform: rotateY(180deg) translateX(0); }
+    25%      { transform: rotateY(180deg) translateX(-8px); }
+    75%      { transform: rotateY(180deg) translateX(8px); }
+  }
+
+  /* Появление карточек */
+  .card.appear { animation: cardAppear .35s ease backwards; }
+  @keyframes cardAppear {
+    0%   { opacity: 0; transform: scale(.8); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+
+  /* ---------- Счётчик ходов ---------- */
+  h1 {
+    position: absolute;
+    left: 50%;
+    top: 82px;
+    transform: translateX(-50%);
+    font-size: 1rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: rgba(255, 255, 255, .65);
+    text-shadow: 0 0 20px rgba(107, 202, 255, .4);
+    z-index: 50;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  h1 .poptcki {
+    color: #6bcaff;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+
+  /* ---------- Панель управления ---------- */
+  .game-panel {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 20px;
+    background: rgba(20, 20, 45, .7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
+    z-index: 100;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .level-switch {
+    display: flex;
+    gap: 4px;
+    background: rgba(0, 0, 0, .3);
+    padding: 4px;
+    border-radius: 999px;
+  }
+
+  .level-btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(255, 255, 255, .6);
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .25s;
+    font-family: inherit;
+  }
+  .level-btn:hover { color: #fff; }
+  .level-btn.active {
+    background: linear-gradient(135deg, #6b8dff, #6bcaff);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(107, 141, 255, .5);
+  }
+
+  .start-btn {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ff6b9d, #ff8f6b);
+    color: #fff;
+    font-size: .95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .25s;
+    font-family: inherit;
+    box-shadow: 0 0 20px rgba(255, 107, 157, .4);
+  }
+  .start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 28px rgba(255, 107, 157, .7);
+  }
+  .start-btn:active { transform: translateY(0); }
+
+  .moves-info {
+    color: rgba(255, 255, 255, .8);
+    font-size: .9rem;
+    font-weight: 600;
+    padding: 0 8px;
+  }
+  .moves-info .moves-left {
+    color: #6bcaff;
+    font-weight: 800;
+  }
+
+  /* ---------- Модальное окно ---------- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .7);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: grid;
+    place-items: center;
+    z-index: 1000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .3s;
+  }
+  .modal-overlay.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .modal {
+    background: linear-gradient(145deg, #2a2a5a, #1a1a3e);
+    padding: 40px;
+    border-radius: 24px;
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+    border: 1px solid rgba(255, 255, 255, .15);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+    transform: scale(.8) translateY(20px);
+    transition: transform .4s cubic-bezier(.4, 2, .6, 1);
+  }
+  .modal-overlay.show .modal {
+    transform: scale(1) translateY(0);
+  }
+  .modal.win {
+    box-shadow: 0 20px 60px rgba(107, 255, 157, .3), 0 0 0 1px rgba(107, 255, 157, .3);
+  }
+  .modal-title {
+    font-size: 1.8rem;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+  .modal-text {
+    color: rgba(255, 255, 255, .7);
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .modal-btn {
+    padding: 12px 32px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #6b8dff, #6bcaff);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .25s;
+    font-family: inherit;
+  }
+  .modal-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 24px rgba(107, 141, 255, .6);
+  }
+
+  /* ---------- Конфетти ---------- */
+  .confetti {
+    position: fixed;
+    top: -20px;
+    width: 10px;
+    height: 16px;
+    border-radius: 2px;
+    z-index: 999;
+    animation: confettiFall linear forwards;
+    pointer-events: none;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ---------- Адаптив ---------- */
+  @media (max-width: 640px) {
+    .conteiner { width: 95vw; gap: 10px; }
+    .card { max-width: 100px; border-radius: 12px; }
+    .card .front, .card .back { border-radius: 12px; }
+    .card .front { padding: 6px; }
+    .card .back::after { font-size: 1.6rem; }
+    .game-panel { top: 10px; padding: 8px 12px; gap: 8px; }
+    .level-btn { padding: 6px 10px; font-size: .75rem; }
+    .start-btn { padding: 8px 16px; font-size: .85rem; }
+    h1 { top: 108px; font-size: .9rem; }
+    h1 .poptcki { font-size: 1.15rem; }
+    .modal { padding: 28px; }
+    .modal-title { font-size: 1.4rem; }
+  }
+
+  @media (max-height: 800px) {
+    .card { max-width: 130px; }
+    section { padding-top: 120px; }
+  }
+  @media (max-height: 700px) {
+    .card { max-width: 110px; }
+    h1 { top: 76px; }
+  }
+  @media (max-height: 600px) {
+    .card { max-width: 90px; }
+  }
+  .goBACKmenu{
+    padding: 10px 40px;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    border-radius: 20px;
+    background-color: black;
+    color: white;
+}
+</style>
+</head>
+<body>
+ 
+<section>
+  <a href="../index.html" class="goBACKmenu">назад!</a>
+  <div class="game-panel">
+    <div class="level-switch">
+      <button class="level-btn active" data-level="1">Лёгкий</button>
+      <button class="level-btn" data-level="2">Средний</button>
+      <button class="level-btn" data-level="3">Сложный</button>
+    </div>
+    <button class="start-btn">Начать игру</button>
+    <div class="moves-info">Ходы: <span class="moves-left">0</span></div>
+  </div>
+
+  <h1>Ходы: <span class="poptcki">0</span></h1>
+
+  <div class="conteiner"></div>
+</section>
+
+<div class="modal-overlay">
+  <div class="modal">
+    <h2 class="modal-title"></h2>
+    <p class="modal-text"></p>
+    <button class="modal-btn">Играть снова</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Конфигурация уровней ---------- */
+  const LEVELS = {
+    1: { pairs: 4, attempts: 8, cols: 4, label: 'Лёгкий'  },
+    2: { pairs: 5, attempts: 7, cols: 5, label: 'Средний' },
+    3: { pairs: 6, attempts: 6, cols: 4, label: 'Сложный' }
+  };
+
+  /* Все возможные изображения */
+  const ALL_IMAGES = [
+    'бискас.webp',
+    'врискас.jpg',
+    'ванесса.jpg',
+    '798d1b225478118efda560bd85dab4f8.jpg',
+    'ghj.jpg',
+    'лискас.jpg'
+  ];
+
+  /* ---------- DOM ---------- */
+  const container   = document.querySelector('.conteiner');
+  const section     = document.querySelector('section');
+  const counterEl   = document.querySelector('.poptcki');
+  const movesLeftEl = document.querySelector('.moves-left');
+  const startBtn    = document.querySelector('.start-btn');
+  const levelBtns   = document.querySelectorAll('.level-btn');
+
+  const modal      = document.querySelector('.modal-overlay');
+  const modalBox   = modal.querySelector('.modal');
+  const modalTitle = modal.querySelector('.modal-title');
+  const modalText  = modal.querySelector('.modal-text');
+  const modalBtn   = modal.querySelector('.modal-btn');
+
+  /* ---------- Состояние ---------- */
+  let currentLevel = 1;
+  let gameActive   = false;
+  let movesLeft    = 0;
+  let matchedPairs = 0;
+  let totalPairs   = 0;
+  let firstCard    = null;
+  let secondCard   = null;
+  let lockBoard    = false;
+
+  /* ---------- Утилиты ---------- */
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildDeck(pairs) {
+    const imgs = shuffle(ALL_IMAGES.slice()).slice(0, pairs);
+    const deck = [];
+    imgs.forEach((img, idx) => {
+      const id = String(idx + 1);
+      deck.push({ foto: id, img });
+      deck.push({ foto: id, img });
+    });
+    return shuffle(deck);
+  }
+
+  /* ---------- Отрисовка поля ---------- */
+  function renderBoard(pairs, cols) {
+    const deck = buildDeck(pairs);
+    container.innerHTML = '';
+    container.style.setProperty('--cols', cols);
+
+    deck.forEach((card, i) => {
+      const el = document.createElement('div');
+      el.className = 'card appear';
+      el.dataset.foto = card.foto;
+      el.style.animationDelay = (i * 40) + 'ms';
+      el.innerHTML =
+        '<img class="front" src="' + card.img + '" alt="">' +
+        '<div class="back"></div>';
+      el.addEventListener('click', function () { onCardClick(el); });
+      el.addEventListener('animationend', function () {
+        el.classList.remove('appear');
+        el.style.animationDelay = '';
+      }, { once: true });
+      container.appendChild(el);
+    });
+  }
+
+  /* ---------- Логика ---------- */
+  function resetBoard() {
+    firstCard  = null;
+    secondCard = null;
+    lockBoard  = false;
+  }
+
+  function updateMoves() {
+    movesLeftEl.textContent = movesLeft;
+    counterEl.textContent   = movesLeft;
+  }
+
+  function startGame(level) {
+    currentLevel = level;
+    const cfg = LEVELS[level];
+
+    totalPairs   = cfg.pairs;
+    matchedPairs = 0;
+    movesLeft    = cfg.attempts;
+    gameActive   = true;
+    resetBoard();
+
+    modal.classList.remove('show');
+    modalBox.classList.remove('win');
+
+    renderBoard(cfg.pairs, cfg.cols);
+    updateMoves();
+
+    startBtn.textContent = 'Заново';
+  }
+
+  function onCardClick(card) {
+    if (!gameActive || lockBoard) return;
+    if (card.classList.contains('flip')) return;
+    if (card.classList.contains('matched')) return;
+    if (card === firstCard) return;
+
+    card.classList.add('flip');
+
+    if (!firstCard) {
+      firstCard = card;
+      return;
+    }
+
+    secondCard = card;
+    lockBoard = true;
+
+    const a = firstCard;
+    const b = secondCard;
+
+    if (a.dataset.foto === b.dataset.foto) {
+      /* --- СОВПАЛО --- */
+      matchedPairs++;
+
+      setTimeout(function () {
+        /* .matched НЕ снимает .flip — карточки остаются перевёрнутыми */
+        a.classList.add('matched');
+        b.classList.add('matched');
+        resetBoard();
+
+        if (matchedPairs === totalPairs) winGame();
+      }, 350);
+
+    } else {
+      /* --- НЕ СОВПАЛО --- */
+      setTimeout(function () {
+        a.classList.add('shake');
+        b.classList.add('shake');
+      }, 250);
+
+      setTimeout(function () {
+        a.classList.remove('flip', 'shake');
+        b.classList.remove('flip', 'shake');
+
+        movesLeft--;
+        updateMoves();
+        resetBoard();
+
+        if (movesLeft <= 0) loseGame();
+      }, 1000);
+    }
+  }
+
+  function winGame() {
+    gameActive = false;
+    showModal(
+      'Победа! 🎉',
+      'Вы нашли все пары на уровне «' + LEVELS[currentLevel].label + '»!',
+      true
+    );
+    launchConfetti();
+  }
+
+  function loseGame() {
+    gameActive = false;
+    showModal(
+      'Ходы закончились 😿',
+      'Попробуйте ещё раз — у вас обязательно получится!',
+      false
+    );
+  }
+
+  function showModal(title, text, isWin) {
+    modalTitle.textContent = title;
+    modalText.textContent  = text;
+    modalBox.classList.toggle('win', !!isWin);
+    modal.classList.add('show');
+  }
+
+  /* ---------- Конфетти ---------- */
+  function launchConfetti() {
+    const colors = ['#ff6b9d', '#6bcaff', '#ffd93d', '#6bff9d', '#c56bff'];
+    for (let i = 0; i < 60; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti';
+      piece.style.left = (Math.random() * 100) + 'vw';
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDelay = (Math.random() * 0.5) + 's';
+      piece.style.animationDuration = (2 + Math.random() * 1.5) + 's';
+      section.appendChild(piece);
+      setTimeout(function () { piece.remove(); }, 4000);
+    }
+  }
+
+  /* ---------- События ---------- */
+  startBtn.addEventListener('click', function () {
+    startGame(currentLevel);
+  });
+
+  levelBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      levelBtns.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      currentLevel = Number(btn.dataset.level);
+      startGame(currentLevel);
+    });
+  });
+
+  modalBtn.addEventListener('click', function () {
+    startGame(currentLevel);
+  });
+
+  /* ---------- Старт ---------- */
+  startGame(1);
+
+})();
+</script>
+</body>
+</html>

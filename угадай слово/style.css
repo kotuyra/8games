@@ -1,0 +1,146 @@
+@import url('https://fonts.googleapis.com/css2?family=Montserrat+Alternates:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Montserrat Alternates", sans-serif;
+}
+
+
+
+
+
+.main{
+    height: 100vh;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+
+.goBACKmenu{
+    padding: 10px 40px;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    border-radius: 20px;
+    background-color: black;
+    color: white;
+}
+
+.buttons{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 800px;
+}
+.buttons button{
+    width: 350px;
+    height: 140px;
+    font-size:50px;
+    margin-top: 20px;
+}
+
+
+
+
+
+
+
+.hidden{
+    position: fixed;
+
+    visibility: hidden
+}
+
+
+
+
+
+
+
+.game-hidden{
+    display: none;
+}
+
+
+
+
+
+
+
+.bg-colors{
+    background: url(цвета.webp)center/cover no-repeat;
+}
+.bg-animals{
+    background: url(лев.jpg)center/cover no-repeat;
+}
+.bg-youtub{
+    background: url(хп.jpg)center/cover no-repeat;
+}
+.bg-game{
+    background: url(игры.webp)center/cover no-repeat;
+}
+
+.game{
+    color: white;
+    background: rgba(0, 0, 0, 0.624);
+    width: 900px;
+    padding: 50px;
+    position: relative;
+}
+h1{
+    font-size: 70px;
+
+}
+p{
+    font-size: 30px;
+    margin: 20px 0px;   
+}
+.secret_word{
+    font-size: 40px;
+    border: none;
+    outline: none;
+    background: none;
+    color: white;
+    width: 400px;
+    margin-right: 50px;
+
+}
+.letter{
+    font-size: 45px;
+    outline: none;
+    width: 100px;
+    padding-left: 20px;
+
+    border: 2px solid rgb(69, 149, 158);
+}
+.game div{
+    padding-top: 30px;
+    padding-bottom: 30px;
+}
+.check_letter{
+    font-size: 30px;
+    padding: 10px 30px;
+    margin-left: 30px;
+    background-color: white;
+    border: none;
+    outline: none;
+    border-radius: 20px;
+}
+.game-block2{
+    display: flex;
+    align-items: center;
+
+}
+.new_game{
+    font-size: 30px;
+    padding: 10px 30px;
+    margin-left: 30px;
+    background-color: white;
+    border: none;
+    outline: none;
+    border-radius: 20px;
+}

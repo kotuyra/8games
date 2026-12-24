@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 Угадай число</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #e8e8f5;
+    background: #0d0b1f;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Светящиеся шары на фоне */
+  body::before, body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: .55;
+    z-index: 0;
+    animation: float 14s ease-in-out infinite;
+  }
+  body::before {
+    width: 340px; height: 340px;
+    background: #7c3aed;
+    top: -100px; left: -100px;
+  }
+  body::after {
+    width: 400px; height: 400px;
+    background: #0ea5e9;
+    bottom: -140px; right: -120px;
+    animation-delay: -7s;
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(40px, -40px) scale(1.12); }
+  }
+
+  /* Карточка игры */
+  .game {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 32px 28px;
+    border-radius: 26px;
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .14);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, .55);
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .game.win {
+    border-color: rgba(16, 185, 129, .65);
+    box-shadow: 0 0 0 1px rgba(16, 185, 129, .3), 0 0 55px rgba(16, 185, 129, .4);
+  }
+  .game.lose {
+    border-color: rgba(239, 68, 68, .6);
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, .28), 0 0 55px rgba(239, 68, 68, .35);
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.9rem;
+    letter-spacing: .5px;
+    background: linear-gradient(90deg, #a78bfa, #38bdf8, #a78bfa);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 4s linear infinite;
+  }
+  @keyframes shine { to { background-position: 200% center; } }
+
+  .subtitle {
+    text-align: center;
+    font-size: .92rem;
+    color: #a5a3c4;
+    line-height: 1.5;
+  }
+
+  /* Статистика */
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat {
+    padding: 12px 10px;
+    text-align: center;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .09);
+  }
+  .stat-label {
+    display: block;
+    font-size: .7rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: #8b8aa8;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #e0e7ff;
+  }
+
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #a78bfa;
+    box-shadow: 0 0 10px rgba(167, 139, 250, .9);
+    transition: all .3s ease;
+  }
+  .dot.used {
+    background: rgba(255, 255, 255, .14);
+    box-shadow: none;
+    transform: scale(.75);
+  }
+
+  /* Ввод и кнопка */
+  .input-row {
+    display: flex;
+    gap: 10px;
+  }
+  input[type="number"] {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    padding: 13px 16px;
+    border-radius: 14px;
+    border: 1.5px solid rgba(255, 255, 255, .18);
+    background: rgba(255, 255, 255, .06);
+    color: #fff;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s, opacity .2s;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  input:focus {
+    border-color: #8b5cf6;
+    background: rgba(255, 255, 255, .1);
+    box-shadow: 0 0 0 4px rgba(139, 92, 246, .22);
+  }
+  input:disabled { opacity: .45; cursor: not-allowed; }
+  input::placeholder { color: rgba(255, 255, 255, .32); font-weight: 400; }
+
+  .btn {
+    font: inherit;
+    font-weight: 600;
+    font-size: 1rem;
+    padding: 13px 22px;
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    color: #fff;
+    white-space: nowrap;
+    background: linear-gradient(135deg, #7c3aed, #4f46e5);
+    box-shadow: 0 8px 22px rgba(124, 58, 237, .38);
+    transition: transform .15s, box-shadow .15s, opacity .15s;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 13px 28px rgba(124, 58, 237, .55);
+  }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+
+  .btn.secondary {
+    background: linear-gradient(135deg, #0ea5e9, #06b6d4);
+    box-shadow: 0 8px 22px rgba(14, 165, 233, .38);
+  }
+  .btn.secondary:hover:not(:disabled) {
+    box-shadow: 0 13px 28px rgba(14, 165, 233, .55);
+  }
+
+  /* Сообщение */
+  .message {
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: .95rem;
+    line-height: 1.4;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(255, 255, 255, .08);
+    transition: background .3s, border-color .3s, color .3s;
+  }
+  .message.info { color: #c4b5fd; }
+  .message.win  { color: #6ee7b7; background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .45); }
+  .message.lose { color: #fca5a5; background: rgba(239, 68, 68, .1);  border-color: rgba(239, 68, 68, .4); }
+  .message.warn { color: #fcd34d; background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .45); }
+
+  /* Кнопки управления */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  /* Тряска при ошибке */
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-9px); }
+    40% { transform: translateX(9px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  .game.shake { animation: shake .4s ease; }
+
+  @media (max-width: 420px) {
+    .game { padding: 26px 20px; }
+    h1 { font-size: 1.55rem; }
+    .controls { grid-template-columns: 1fr; }
+    .btn { width: 100%; }
+  }
+  .goBACKmenu{
+    padding: 10px 40px;
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    border-radius: 20px;
+    background-color: black;
+    color: white;
+}
+</style>
+</head>
+<body>
+  <a href="index.html" class="goBACKmenu">назад!</a>
+  <div class="game">
+    <h1>🎯 Угадай число</h1>
+    <p class="subtitle">Я загадал число от 1 до 10.<br>У тебя есть 3 попытки!</p>
+
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Попытки</span>
+        <span class="stat-value" id="attempts">3</span>
+        <div class="dots" id="dots"></div>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Диапазон</span>
+        <span class="stat-value">1–10</span>
+      </div>
+    </div>
+
+    <div class="input-row">
+      <input type="number" id="guessInput" min="1" max="10" placeholder="Ваше число" disabled>
+      <button id="guessBtn" class="btn" disabled>Угадать</button>
+    </div>
+
+    <div class="message info" id="message">Нажмите «Начать игру»</div>
+
+    <div class="controls">
+      <button id="startBtn" class="btn">Начать игру</button>
+      <button id="restartBtn" class="btn secondary" disabled>Перезапустить</button>
+    </div>
+  </div>
+
+<script>
+  const MIN = 1;
+  const MAX = 10;
+  const MAX_ATTEMPTS = 3;
+
+  const input       = document.getElementById('guessInput');
+  const guessBtn    = document.getElementById('guessBtn');
+  const startBtn    = document.getElementById('startBtn');
+  const restartBtn  = document.getElementById('restartBtn');
+  const messageEl   = document.getElementById('message');
+  const attemptsEl  = document.getElementById('attempts');
+  const dotsEl      = document.getElementById('dots');
+  const card        = document.querySelector('.game');
+
+  let secret = null;
+  let attemptsLeft = 0;
+  let playing = false;
+
+  // Создаём индикаторы попыток
+  for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dotsEl.appendChild(dot);
+  }
+  const dots = Array.from(dotsEl.children);
+
+  function setMessage(text, type = 'info') {
+    messageEl.textContent = text;
+    messageEl.className = 'message ' + type;
+  }
+
+  function updateAttempts() {
+    attemptsEl.textContent = attemptsLeft;
+    dots.forEach((dot, i) => dot.classList.toggle('used', i >= attemptsLeft));
+  }
+
+  function shake() {
+    card.classList.remove('shake');
+    void card.offsetWidth; // перезапуск анимации
+    card.classList.add('shake');
+  }
+  card.addEventListener('animationend', (e) => {
+    if (e.animationName === 'shake') card.classList.remove('shake');
+  });
+
+  function startGame(text) {
+    secret = Math.floor(Math.random() * (MAX - MIN + 1)) + MIN;
+    attemptsLeft = MAX_ATTEMPTS;
+    playing = true;
+
+    input.value = '';
+    input.disabled = false;
+    input.focus();
+    guessBtn.disabled = false;
+    startBtn.disabled = true;
+    restartBtn.disabled = false;
+
+    card.classList.remove('win', 'lose', 'shake');
+    updateAttempts();
+    setMessage(text || 'Игра началась! Введите число от 1 до 10.', 'info');
+  }
+
+  function endGame(won) {
+    playing = false;
+    input.disabled = true;
+    guessBtn.disabled = true;
+    startBtn.disabled = false;
+    restartBtn.disabled = false;
+    card.classList.add(won ? 'win' : 'lose');
+  }
+
+  function makeGuess() {
+    if (!playing) return;
+
+    const value = Number(input.value);
+
+    if (!Number.isInteger(value) || value < MIN || value > MAX) {
+      setMessage(`⚠️ Введите целое число от ${MIN} до ${MAX}!`, 'warn');
+      shake();
+      return;
+    }
+
+    attemptsLeft--;
+    updateAttempts();
+
+    if (value === secret) {
+      const used = MAX_ATTEMPTS - attemptsLeft;
+      endGame(true);
+      setMessage(`🎉 Правильно! Это число ${secret}. Угадано с ${used}-й попытки!`, 'win');
+    } else if (attemptsLeft === 0) {
+      endGame(false);
+      setMessage(`😢 Попытки закончились. Было загадано число ${secret}.`, 'lose');
+    } else {
+      const hint = value < secret ? 'больше' : 'меньше';
+      setMessage(`❌ Не угадали! Загаданное число ${hint}. Осталось попыток: ${attemptsLeft}`, 'lose');
+      shake();
+      input.value = '';
+      input.focus();
+    }
+  }
+
+  startBtn.addEventListener('click', () => startGame());
+  restartBtn.addEventListener('click', () =>
+    startGame('🔄 Игра перезапущена! Введите число от 1 до 10.')
+  );
+  guessBtn.addEventListener('click', makeGuess);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') makeGuess();
+  });
+</script>
+
+</body>
+</html>

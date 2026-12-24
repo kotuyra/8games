@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <a href="../index.html" class="goBACKmenu">назад!</a>
+    <div class="main bg-colors"> 
+        <div class="game game-hidden">
+            <img src="icons8-undo-30.png" class="arrow-exit" alt="">
+            <h1>Виселица</h1>
+            <p>Попытки: <span class="attempt">5</span></p>
+            <p>Секретное слово состоит из <span class="sWordLen"></span> букв</p>
+            <p class="result">Попробуй угадать.Вводи по одной букве</p>
+            <div class="game-block2">
+                <input class="secret_word" readonly type="text">
+                <button class="new_game">начать заново</button>
+            </div>
+            <div class="game-block2">
+                <input maxlength="1" id="letter" class="letter" type="text">
+                <button class="check_letter">проверить букву</button>
+            </div>
+            <p class="error error-hide">Вводите только русские буквы!</p>
+        </div>
+        <div class="buttons">
+            <button class="button-colors">Цвета</button>
+            <button class="button-games">Игры</button>
+            <button class="button-animals">Животные</button>
+            <button class="button-youtuber">Гарри Поттер</button>
+        </div>
+
+    </div>
+    <script src="script.js"></script>
+
+
+</html>
